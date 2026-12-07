@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders that FileProvider may share with other apps. Only the receipts
+     folder inside the app's cache is exposed; nothing else. -->
+<paths>
+    <cache-path name="receipts" path="receipts/" />
+</paths>
