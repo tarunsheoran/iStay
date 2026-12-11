@@ -3,9 +3,6 @@ package com.tarun.istay.ui.onboarding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -13,6 +10,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.tarun.istay.ui.components.DateField
 import com.tarun.istay.ui.components.FormTextField
+import com.tarun.istay.ui.components.SectionHeader
 
 /**
  * All rental form fields in one composable, shared by Onboarding and Edit rental.
@@ -25,8 +23,8 @@ fun RentalFormFields(
     onFormChange: (RentalForm) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FormSectionTitle("You")
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader("You")
         FormTextField(
             value = form.tenantName,
             onValueChange = { onFormChange(form.copy(tenantName = it)) },
@@ -36,7 +34,7 @@ fun RentalFormFields(
             capitalization = KeyboardCapitalization.Words
         )
 
-        FormSectionTitle("Your home")
+        SectionHeader("Your home")
         FormTextField(
             value = form.address,
             onValueChange = { onFormChange(form.copy(address = it)) },
@@ -45,7 +43,7 @@ fun RentalFormFields(
             singleLine = false
         )
 
-        FormSectionTitle("Landlord")
+        SectionHeader("Landlord")
         FormTextField(
             value = form.landlordName,
             onValueChange = { onFormChange(form.copy(landlordName = it)) },
@@ -69,7 +67,7 @@ fun RentalFormFields(
             capitalization = KeyboardCapitalization.Characters
         )
 
-        FormSectionTitle("Rent")
+        SectionHeader("Rent")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FormTextField(
                 value = form.monthlyRent,
@@ -99,7 +97,7 @@ fun RentalFormFields(
             keyboardType = KeyboardType.Number
         )
 
-        FormSectionTitle("Agreement")
+        SectionHeader("Agreement")
         DateField(
             label = "Start date",
             date = form.agreementStart,
@@ -114,14 +112,4 @@ fun RentalFormFields(
             hint = "We'll remind you before it expires"
         )
     }
-}
-
-@Composable
-private fun FormSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
-    )
 }

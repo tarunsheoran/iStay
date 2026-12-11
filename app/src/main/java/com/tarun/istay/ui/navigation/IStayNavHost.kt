@@ -1,5 +1,13 @@
 package com.tarun.istay.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -8,11 +16,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -26,6 +31,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tarun.istay.ui.bills.AddBillScreen
 import com.tarun.istay.ui.bills.BillsScreen
+import com.tarun.istay.ui.components.iosSpring
 import com.tarun.istay.ui.dashboard.DashboardScreen
 import com.tarun.istay.ui.onboarding.OnboardingScreen
 import com.tarun.istay.ui.payments.AddPaymentScreen
@@ -44,7 +50,7 @@ private val tabs = listOf(
 )
 
 /**
- * Switches tabs the standard Material way:
+ * Switches tabs the standard way:
  * - popUpTo Dashboard: the back stack never grows by hopping between tabs
  * - saveState / restoreState: each tab remembers its scroll position
  * - launchSingleTop: tapping the current tab again doesn't stack a copy
@@ -57,43 +63,49 @@ private fun NavHostController.navigateToTab(route: Any) {
     }
 }
 
-/** The app's map: which route shows which screen, and how screens move between each other. */
+/** The app's map: which route shows which screen, and how screens animate between each other. */
 @Composable
 fun IStayNavHost(startDestination: Any) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    // Show the bottom bar only on the 4 tab screens, not on forms or onboarding.
-    val showBottomBar = tabs.any { tab ->
+    val selectedTab = tabs.indexOfFirst { tab ->
         currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
     }
+    val showBottomBar = selectedTab >= 0
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         // Each screen draws its own top bar and handles the status bar itself.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
-                            onClick = { navController.navigateToTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) }
-                        )
-                    }
-                }
+            // The floating tab bar slides away on forms and slides back on tabs.
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = slideInVertically(iosSpring()) { it } + fadeIn(),
+                exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(220))
+            ) {
+                FloatingNavBar(
+                    items = tabs.map { NavItem(it.label, it.icon) },
+                    selectedIndex = selectedTab.coerceAtLeast(0),
+                    onSelect = { index -> navController.navigateToTab(tabs[index].route) }
+                )
             }
         }
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            // consumeWindowInsets stops inner screens adding the same bottom space twice.
             modifier = Modifier
                 .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
+                .consumeWindowInsets(innerPadding),
+            // Apple-like transitions: new screens fade in while growing from 96% size;
+            // going back, the screen fades out while shrinking slightly.
+            enterTransition = { fadeIn(tween(280)) + scaleIn(tween(280), initialScale = 0.96f) },
+            exitTransition = { fadeOut(tween(180)) },
+            popEnterTransition = { fadeIn(tween(280)) },
+            popExitTransition = { fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.96f) }
         ) {
             composable<Onboarding> {
                 OnboardingScreen(

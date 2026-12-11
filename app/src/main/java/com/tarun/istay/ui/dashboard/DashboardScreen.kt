@@ -10,37 +10,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tarun.istay.domain.RentStatus
+import com.tarun.istay.ui.components.BadgeCircle
+import com.tarun.istay.ui.components.BouncyCard
+import com.tarun.istay.ui.components.IStayScaffold
 import com.tarun.istay.ui.components.LoadingBox
 import com.tarun.istay.ui.components.NotificationPermissionCard
 import com.tarun.istay.ui.components.SectionHeader
+import com.tarun.istay.ui.components.StaggeredItem
 import com.tarun.istay.ui.payments.PaymentRow
-import com.tarun.istay.util.days
+import com.tarun.istay.ui.theme.Gradients
 import com.tarun.istay.util.formatRupees
-import com.tarun.istay.util.formatShortDate
-import com.tarun.istay.util.monthName
 
 @Composable
 fun DashboardScreen(
@@ -64,7 +55,6 @@ fun DashboardScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DashboardContent(
     state: DashboardUiState.Ready,
@@ -75,125 +65,109 @@ private fun DashboardContent(
 ) {
     val firstName = state.rental.tenantName?.substringBefore(' ')?.takeIf { it.isNotBlank() }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text(if (firstName != null) "Hi, $firstName" else "iStay") }) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onLogPayment,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Log payment") }
-            )
-        }
-    ) { innerPadding ->
+    IStayScaffold(title = if (firstName != null) "Hi, $firstName" else "Home") { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            RentStatusCard(status = state.status, monthlyRent = state.rental.monthlyRent)
+            // Each block cascades in, one after another.
+            StaggeredItem(0) { HeroRentCard(status = state.status, monthlyRent = state.rental.monthlyRent) }
 
-            NotificationPermissionCard()   // hides itself once notifications are on
-
-            if (state.unpaidBills.isNotEmpty()) {
-                ShortcutCard(
-                    title = "${state.unpaidBills.size} unpaid " + if (state.unpaidBills.size == 1) "bill" else "bills",
-                    subtitle = formatRupees(state.unpaidBills.sumOf { it.amount }) + " pending",
-                    onClick = onOpenBills,
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer
-                )
+            StaggeredItem(1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuickAction(
+                        emoji = "＋",
+                        title = "Log payment",
+                        subtitle = "Paid rent? Add it",
+                        brush = Gradients.brand,
+                        onClick = onLogPayment,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickAction(
+                        emoji = "🧾",
+                        title = "Receipts",
+                        subtitle = "${state.financialYearLabel} · ${formatRupees(state.financialYearTotal)}",
+                        brush = Gradients.receipts,
+                        onClick = onOpenReceipts,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
-            ShortcutCard(
-                title = "Rent paid in ${state.financialYearLabel}: ${formatRupees(state.financialYearTotal)}",
-                subtitle = "Generate HRA rent receipts (PDF)",
-                onClick = onOpenReceipts
-            )
+            StaggeredItem(2) { NotificationPermissionCard() }
 
-            SectionHeader("Recent payments") {
-                if (state.recentPayments.isNotEmpty()) {
-                    TextButton(onClick = onOpenPayments) { Text("View all") }
+            if (state.unpaidBills.isNotEmpty()) {
+                StaggeredItem(3) {
+                    BouncyCard(onClick = onOpenBills, color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BadgeCircle("⚡", background = Color.White.copy(alpha = 0.6f))
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                val count = state.unpaidBills.size
+                                Text(
+                                    "$count unpaid " + if (count == 1) "bill" else "bills",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    formatRupees(state.unpaidBills.sumOf { it.amount }) + " pending · tap to view",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            StaggeredItem(4) { SpendingChart(state.spending) }
+
+            StaggeredItem(5) {
+                SectionHeader("Recent payments") {
+                    if (state.recentPayments.isNotEmpty()) {
+                        TextButton(onClick = onOpenPayments) { Text("See all") }
+                    }
                 }
             }
             if (state.recentPayments.isEmpty()) {
-                Text(
-                    "No payments yet. Tap \"Log payment\" after you pay rent.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                StaggeredItem(6) {
+                    Text(
+                        "No payments yet. Tap \"Log payment\" after you pay rent.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
-                state.recentPayments.forEach { payment -> PaymentRow(payment = payment) }
+                state.recentPayments.forEachIndexed { i, payment ->
+                    StaggeredItem(6 + i) { PaymentRow(payment = payment) }
+                }
             }
 
-            Spacer(Modifier.height(72.dp))   // room so the button doesn't cover the last card
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** The big card at the top: green when paid, neutral when due, red when overdue. */
 @Composable
-private fun RentStatusCard(status: RentStatus, monthlyRent: Long) {
-    val colors = MaterialTheme.colorScheme
-    val (container: Color, content: Color) = when (status) {
-        is RentStatus.Paid -> colors.primaryContainer to colors.onPrimaryContainer
-        is RentStatus.DueIn -> colors.secondaryContainer to colors.onSecondaryContainer
-        is RentStatus.Overdue -> colors.errorContainer to colors.onErrorContainer
-    }
-
-    val headline = when (status) {
-        is RentStatus.Paid -> "${monthName(status.month)} rent paid ✓"
-        is RentStatus.DueIn -> when (status.days) {
-            0L -> "Rent due today"
-            1L -> "Rent due tomorrow"
-            else -> "Rent due in ${days(status.days)}"
-        }
-        is RentStatus.Overdue -> "Rent overdue by ${days(status.daysLate)}"
-    }
-
-    val detail = when (status) {
-        is RentStatus.Paid -> "Next due ${formatShortDate(status.nextDueDate)} (in ${days(status.daysUntilNext)})"
-        is RentStatus.DueIn -> "${monthName(status.month)} rent · due ${formatShortDate(status.dueDate)}"
-        is RentStatus.Overdue -> "${monthName(status.month)} rent was due ${formatShortDate(status.dueDate)}"
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(headline, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text(detail, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                formatRupees(monthlyRent),
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-    }
-}
-
-/** A tappable card with a title, subtitle and an arrow. */
-@Composable
-private fun ShortcutCard(
+private fun QuickAction(
+    emoji: String,
     title: String,
     subtitle: String,
+    brush: Brush,
     onClick: () -> Unit,
-    container: Color = MaterialTheme.colorScheme.surfaceVariant,
-    content: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-        }
+    BouncyCard(onClick = onClick, brush = brush, modifier = modifier, contentPadding = 18.dp) {
+        BadgeCircle(emoji, background = Color.White.copy(alpha = 0.2f), contentColor = Color.White, size = 40)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(top = 14.dp)
+        )
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
     }
 }

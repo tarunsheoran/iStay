@@ -8,8 +8,10 @@ import com.tarun.istay.data.local.entity.Rental
 import com.tarun.istay.data.repository.BillRepository
 import com.tarun.istay.data.repository.PaymentRepository
 import com.tarun.istay.data.repository.RentalRepository
+import com.tarun.istay.domain.MonthSpend
 import com.tarun.istay.domain.RentStatus
 import com.tarun.istay.domain.RentStatusCalculator
+import com.tarun.istay.domain.SpendingCalculator
 import com.tarun.istay.util.financialYearLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +34,8 @@ sealed interface DashboardUiState {
         val recentPayments: List<Payment>,
         val financialYearTotal: Long,
         val financialYearLabel: String,
-        val unpaidBills: List<Bill>
+        val unpaidBills: List<Bill>,
+        val spending: List<MonthSpend>
     ) : DashboardUiState
 }
 
@@ -50,10 +53,9 @@ class DashboardViewModel @Inject constructor(
     /**
      * How the data flows:
      * 1. Watch the active rental.
-     * 2. flatMapLatest: once we know the rental, start watching ITS data
-     *    (and switch automatically if the rental ever changes).
+     * 2. flatMapLatest: once we know the rental, start watching ITS data.
      * 3. combine: merge four live database queries into one UI state.
-     *    Any change (e.g. a new payment) re-runs this and the screen updates.
+     *    Any change (e.g. a new payment) re-runs this and the screen animates to the new values.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<DashboardUiState> = rentalRepository.observeActiveRental()
@@ -63,8 +65,8 @@ class DashboardViewModel @Inject constructor(
                 paymentRepository.observePaymentForMonth(rental.id, currentMonth),
                 paymentRepository.observePayments(rental.id),
                 paymentRepository.observeTotalForFinancialYear(rental.id, fyStart),
-                billRepository.observeUnpaidBills(rental.id)
-            ) { thisMonthPayment, allPayments, fyTotal, unpaidBills ->
+                billRepository.observeBills(rental.id)
+            ) { thisMonthPayment, allPayments, fyTotal, allBills ->
                 DashboardUiState.Ready(
                     rental = rental,
                     status = RentStatusCalculator.calculate(
@@ -75,7 +77,8 @@ class DashboardViewModel @Inject constructor(
                     recentPayments = allPayments.take(3),
                     financialYearTotal = fyTotal,
                     financialYearLabel = financialYearLabel(fyStart),
-                    unpaidBills = unpaidBills
+                    unpaidBills = allBills.filter { !it.isPaid },
+                    spending = SpendingCalculator.lastMonths(allPayments, allBills, currentMonth)
                 )
             }
         }
